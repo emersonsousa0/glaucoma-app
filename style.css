@@ -1,0 +1,63 @@
+body {
+    font-family: sans-serif;
+    max-width: 600px;
+    margin: 20px auto;
+    padding: 0 20px;
+    line-height: 1.5;
+}
+
+.hidden {
+    display: none;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 10px;
+}
+
+th, td {
+    border: 1px solid #ccc;
+    padding: 8px;
+    text-align: left;
+}
+
+.positivo {
+    color: red;
+}
+
+.negativo {
+    color: green;
+}
+
+/* Slider do Grad-CAM utilizando clip-path */
+.gradcam-box {
+    position: relative;
+    max-width: 100%;
+    margin-top: 10px;
+    border: 1px solid #ccc;
+}
+
+.gradcam-box img {
+    width: 100%;
+    display: block;
+}
+
+.gradcam-layer {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-size: cover;
+    clip-path: inset(0 50% 0 0);
+}
+
+.gradcam-slider {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: ew-resize;
+}

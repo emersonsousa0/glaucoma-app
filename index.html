@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>Triagem de Glaucoma Minimalista</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <h1>Triagem de Glaucoma</h1>
+    <input type="file" id="fotoOlho" accept="image/*">
+    <p id="status"></p>
+
+    <div id="blocoResultados" class="hidden">
+        <h2 id="veredito"></h2>
+        <p><strong>Probabilidade:</strong> <span id="prob"></span> | <strong>Limiar:</strong> <span id="limiar"></span></p>
+
+        <h3>Sinais Morfológicos</h3>
+        <table>
+            <thead><tr><th>Sinal</th><th>Decisão</th></tr></thead>
+            <tbody id="tabelaSinais"></tbody>
+        </table>
+
+        <h3>Mapa de Atenção (Arraste para comparar)</h3>
+        <div class="gradcam-box">
+            <img id="imgOriginal" src="" alt="Original">
+            <div id="layerGradcam" class="gradcam-layer"></div>
+            <input type="range" min="0" max="100" value="50" class="gradcam-slider" oninput="document.getElementById('layerGradcam').style.clipPath = `inset(0 ${100 - this.value}% 0 0)`">
+        </div>
+    </div>
+
+    <script>
+        document.getElementById('fotoOlho').addEventListener('change', async function() {
+            if (!this.files.length) return;
+            
+            document.getElementById('status').innerText = "Analisando imagem, aguarde...";
+            document.getElementById('blocoResultados').classList.add('hidden');
+            
+            const formData = new FormData();
+            formData.append('file', this.files[0]);
+            
+            try {
+                const resposta = await fetch('http://localhost:8000/predict', { method: 'POST', body: formData });
+                const dados = await resposta.json();
+                
+                // Textos e Veredito
+                const vereditoEl = document.getElementById('veredito');
+                vereditoEl.innerText = dados.positivo ? "Suspeita Positiva para Glaucoma" : "Baixa Suspeita";
+                vereditoEl.className = dados.positivo ? "positivo" : "negativo";
+                
+                document.getElementById('prob').innerText = dados.probabilidade.toFixed(4);
+                document.getElementById('limiar').innerText = dados.limiar.toFixed(4);
+                
+                // Tabela de Sinais
+                document.getElementById('tabelaSinais').innerHTML = Object.entries(dados.sinais)
+                    .map(([sinal, presente]) => `<tr><td>${sinal}</td><td>${presente ? 'Presente' : 'Ausente'}</td></tr>`)
+                    .join('');
+                
+                // Imagens do Grad-CAM
+                document.getElementById('imgOriginal').src = `data:image/png;base64,${dados.imagem_original}`;
+                document.getElementById('layerGradcam').style.backgroundImage = `url('data:image/png;base64,${dados.imagem_gradcam}')`;
+                
+                document.getElementById('blocoResultados').classList.remove('hidden');
+                document.getElementById('status').innerText = "Concluído!";
+                
+            } catch (erro) {
+                document.getElementById('status').innerText = "Erro ao conectar com a API.";
+                console.error(erro);
+            }
+        });
+    </script>
+</body>
+</html>
