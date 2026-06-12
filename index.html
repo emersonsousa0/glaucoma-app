@@ -1,73 +1,276 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
+
 <head>
     <meta charset="UTF-8">
-    <title>Triagem de Glaucoma Minimalista</title>
+    <title>Sistema de Triagem de Glaucoma</title>
     <link rel="stylesheet" href="style.css">
 </head>
+
 <body>
 
-    <h1>Triagem de Glaucoma</h1>
-    <input type="file" id="fotoOlho" accept="image/*">
-    <p id="status"></p>
+    <h1>Sistema de Triagem de Glaucoma</h1>
 
-    <div id="blocoResultados" class="hidden">
-        <h2 id="veredito"></h2>
-        <p><strong>Probabilidade:</strong> <span id="prob"></span> | <strong>Limiar:</strong> <span id="limiar"></span></p>
+    <div class="card">
 
-        <h3>Sinais Morfológicos</h3>
-        <table>
-            <thead><tr><th>Sinal</th><th>Decisão</th></tr></thead>
-            <tbody id="tabelaSinais"></tbody>
-        </table>
+        <h2>Cadastro do Paciente</h2>
 
-        <h3>Mapa de Atenção (Arraste para comparar)</h3>
-        <div class="gradcam-box">
-            <img id="imgOriginal" src="" alt="Original">
-            <div id="layerGradcam" class="gradcam-layer"></div>
-            <input type="range" min="0" max="100" value="50" class="gradcam-slider" oninput="document.getElementById('layerGradcam').style.clipPath = `inset(0 ${100 - this.value}% 0 0)`">
-        </div>
+        <label>Nome</label><br>
+        <input type="text" id="nomePaciente" placeholder="Digite o nome"><br><br>
+
+        <label>Idade</label><br>
+        <input type="number" id="idadePaciente" placeholder="Digite a idade"><br><br>
+
+        <label>Imagem da Retinografia</label><br>
+        <input type="file" id="fotoOlho" accept="image/*"><br><br>
+
+        <button id="btnEnviar">
+            Inserir na Fila
+        </button>
+
+        <p id="status"></p>
+
     </div>
 
-    <script>
-        document.getElementById('fotoOlho').addEventListener('change', async function() {
-            if (!this.files.length) return;
-            
-            document.getElementById('status').innerText = "Analisando imagem, aguarde...";
-            document.getElementById('blocoResultados').classList.add('hidden');
-            
-            const formData = new FormData();
-            formData.append('file', this.files[0]);
-            
-            try {
-                const resposta = await fetch('http://localhost:8000/predict', { method: 'POST', body: formData });
-                const dados = await resposta.json();
+    <br>
+
+    <div class="card">
+
+        <h2>Fila de Prioridade</h2>
+
+        <button id="btnAtualizar">
+            Atualizar Fila
+        </button>
+
+        <button id="btnChamar">
+            Chamar Próximo Paciente
+        </button>
+
+        <br><br>
+
+        <table border="1" width="100%">
+
+            <thead>
+
+                <tr>
                 
-                // Textos e Veredito
-                const vereditoEl = document.getElementById('veredito');
-                vereditoEl.innerText = dados.positivo ? "Suspeita Positiva para Glaucoma" : "Baixa Suspeita";
-                vereditoEl.className = dados.positivo ? "positivo" : "negativo";
+                <th>Posição</th>
                 
-                document.getElementById('prob').innerText = dados.probabilidade.toFixed(4);
-                document.getElementById('limiar').innerText = dados.limiar.toFixed(4);
+                <th>Nome</th>
                 
-                // Tabela de Sinais
-                document.getElementById('tabelaSinais').innerHTML = Object.entries(dados.sinais)
-                    .map(([sinal, presente]) => `<tr><td>${sinal}</td><td>${presente ? 'Presente' : 'Ausente'}</td></tr>`)
-                    .join('');
+                <th>Idade</th>
                 
-                // Imagens do Grad-CAM
-                document.getElementById('imgOriginal').src = `data:image/png;base64,${dados.imagem_original}`;
-                document.getElementById('layerGradcam').style.backgroundImage = `url('data:image/png;base64,${dados.imagem_gradcam}')`;
+                <th>Risco</th>
                 
-                document.getElementById('blocoResultados').classList.remove('hidden');
-                document.getElementById('status').innerText = "Concluído!";
+                <th>Prioridade</th>
                 
-            } catch (erro) {
-                document.getElementById('status').innerText = "Erro ao conectar com a API.";
-                console.error(erro);
+                </tr>
+                
+                </thead>
+
+            <tbody id="tabelaFila">
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+<script>
+
+const status = document.getElementById("status");
+
+async function atualizarFila(){
+
+    try{
+
+        const resposta = await fetch("http://localhost:8000/api/fila");
+
+        const fila = await resposta.json();
+
+        const tabela = document.getElementById("tabelaFila");
+
+        tabela.innerHTML = "";
+
+        fila.forEach(paciente => {
+
+            let prioridade = "";
+            let classe = "";
+        
+            if (paciente.risco >= 0.5) {
+                prioridade = "🔴 Alta";
+                classe = "alta";
             }
+            else if (paciente.risco >= 0.2) {
+                prioridade = "🟠 Média";
+                classe = "media";
+            }
+            else {
+                prioridade = "🟢 Baixa";
+                classe = "baixa";
+            }
+        
+            tabela.innerHTML += `
+                <tr>
+                    <td>${paciente.posicao}</td>
+                    <td>${paciente.nome}</td>
+                    <td>${paciente.idade}</td>
+                    <td>${paciente.risco.toFixed(4)}</td>
+                    <td class="${classe}">${prioridade}</td>
+                </tr>
+            `;
+        
         });
-    </script>
+
+    }
+
+    catch(e){
+
+        console.log(e);
+
+    }
+
+}
+
+document.getElementById("btnEnviar").addEventListener("click",async()=>{
+
+    const nome=document.getElementById("nomePaciente").value;
+
+    const idade=document.getElementById("idadePaciente").value;
+
+    const arquivo=document.getElementById("fotoOlho").files[0];
+
+    if(!nome || !idade || !arquivo){
+
+        alert("Preencha todos os campos.");
+
+        return;
+
+    }
+
+    status.innerHTML="Processando imagem...";
+
+    const formData=new FormData();
+
+    formData.append("nome",nome);
+
+    formData.append("idade",idade);
+
+    formData.append("file",arquivo);
+
+    try{
+
+        const resposta=await fetch(
+
+            "http://localhost:8000/api/upload",
+
+            {
+
+                method:"POST",
+
+                body:formData
+
+            }
+
+        );
+
+        const dados=await resposta.json();
+
+        let prioridade = "";
+
+if (dados.risco >= 0.5)
+    prioridade = "🔴 Alta";
+
+else if (dados.risco >= 0.2)
+    prioridade = "🟠 Média";
+
+else
+    prioridade = "🟢 Baixa";
+
+status.innerHTML = `
+<b>Paciente cadastrado com sucesso!</b><br><br>
+
+<b>Nome:</b> ${nome}<br>
+
+<b>Idade:</b> ${idade}<br>
+
+<b>Risco:</b> ${dados.risco.toFixed(4)}<br>
+
+<b>Prioridade:</b> ${prioridade}
+`;
+
+        atualizarFila();
+
+    }
+
+    catch(e){
+
+        status.innerHTML="Erro ao conectar com a API.";
+
+        console.log(e);
+
+    }
+
+});
+
+document.getElementById("btnAtualizar").addEventListener("click",atualizarFila);
+
+document.getElementById("btnChamar").addEventListener("click",async()=>{
+
+    try{
+
+        const resposta=await fetch(
+
+            "http://localhost:8000/api/chamar-proximo",
+
+            {
+
+                method:"POST"
+
+            }
+
+        );
+
+        const dados=await resposta.json();
+
+        if(dados.status=="fila vazia" || dados.erro){
+
+            alert("A fila está vazia.");
+
+        }
+
+        else{
+
+            alert(
+
+                "Próximo paciente:\n\n"+
+
+                "Nome: "+dados.nome+
+
+                "\nIdade: "+dados.idade+
+
+                "\nRisco: "+dados.risco.toFixed(4)
+
+            );
+
+        }
+
+        atualizarFila();
+
+    }
+
+    catch(e){
+
+        console.log(e);
+
+    }
+
+});
+
+atualizarFila();
+
+</script>
+
 </body>
+
 </html>
